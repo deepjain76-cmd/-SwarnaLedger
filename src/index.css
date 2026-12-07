@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --erp-chrome-bg: #e8f0fa;
+    --erp-chrome-dark: #102a54;
+    --erp-chrome-mid: #245294;
+    --erp-chrome-border: #b6cbe4;
+    --erp-grid-border: #c8d8eb;
+    --erp-gold-bg: #fef08a;
+    --erp-gold-soft: #fef9c3;
+    --erp-gold-text: #713f12;
+    --erp-silver-bg: #f3e8ff;
+    --erp-silver-text: #4c1d95;
+    --erp-settle-bg: #dcfce7;
+    --erp-settle-hover: #bbf7d0;
+    --erp-settle-border: #34d399;
+    --erp-settle-text: #064e3b;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #e6eef8;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #e8f0fa;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #9db7d6;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #6c93c2;
+}
+
+/* Hide number input spinners for high-speed spreadsheet data entry */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+/* Print Styles for 10cm x 15cm Estimate Slip & A4 Tax Invoice */
+@media print {
+  @page {
+    size: 10cm 15cm;
+    margin: 3mm;
+  }
+
+  body.print-a4 {
+    --print-page: A4;
+  }
+
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-sheet-10x15 {
+    width: 100% !important;
+    max-width: 10cm !important;
+    min-height: 14.2cm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .print-sheet-a4 {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

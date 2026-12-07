@@ -1,0 +1,387 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isNum(val) {
+      return val is int || val is float;
+    }
+    function isStringList(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is string);
+    }
+    function isMapList(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is map);
+    }
+
+    // --- Validation Blueprints (Pillar 2: Anti-Update-Gap) ---
+    function isValidCompany(data) {
+      return data.keys().hasAll([
+        'ownerId', 'companyName', 'address', 'phone', 'gstin', 'stateCode',
+        'activeYear', 'irPrefix', 'irNextNo', 'retailPrefix', 'retailNextNo',
+        'purPrefix', 'purNextNo', 'defaultGstPct', 'terms', 'stamps', 'areas',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'companyName', 'address', 'phone', 'gstin', 'stateCode',
+        'activeYear', 'irPrefix', 'irNextNo', 'retailPrefix', 'retailNextNo',
+        'purPrefix', 'purNextNo', 'defaultGstPct', 'terms', 'stamps', 'areas',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && isStr(data.ownerId, 1, 128)
+      && isStr(data.companyName, 1, 120)
+      && isStr(data.address, 0, 300)
+      && isStr(data.phone, 0, 30)
+      && isStr(data.gstin, 0, 20)
+      && isStr(data.stateCode, 0, 10)
+      && isStr(data.activeYear, 4, 16)
+      && isStr(data.irPrefix, 1, 12)
+      && isNum(data.irNextNo) && data.irNextNo >= 1
+      && isStr(data.retailPrefix, 1, 12)
+      && isNum(data.retailNextNo) && data.retailNextNo >= 1
+      && isStr(data.purPrefix, 1, 12)
+      && isNum(data.purNextNo) && data.purNextNo >= 1
+      && isNum(data.defaultGstPct) && data.defaultGstPct >= 0 && data.defaultGstPct <= 28
+      && isStr(data.terms, 0, 500)
+      && isStringList(data.stamps, 30)
+      && isStringList(data.areas, 50)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidParty(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'group', 'area', 'phone', 'gstin', 'address',
+        'openingCash', 'openingFineGold', 'openingFineSilver',
+        'currentCash', 'currentFineGold', 'currentFineSilver',
+        'lastTransactionDate', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'name', 'group', 'area', 'phone', 'gstin', 'address',
+        'openingCash', 'openingFineGold', 'openingFineSilver',
+        'currentCash', 'currentFineGold', 'currentFineSilver',
+        'lastTransactionDate', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && isStr(data.ownerId, 1, 128)
+      && isStr(data.name, 1, 120)
+      && data.group in ['Customer', 'Wholesaler', 'Karigar', 'Bullion', 'Cash/Bank']
+      && isStr(data.area, 0, 80)
+      && isStr(data.phone, 0, 30)
+      && isStr(data.gstin, 0, 20)
+      && isStr(data.address, 0, 250)
+      && isNum(data.openingCash)
+      && isNum(data.openingFineGold)
+      && isNum(data.openingFineSilver)
+      && isNum(data.currentCash)
+      && isNum(data.currentFineGold)
+      && isNum(data.currentFineSilver)
+      && isStr(data.lastTransactionDate, 0, 20)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidItem(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'metal', 'category', 'defaultStamp',
+        'defaultTunch', 'defaultWastage', 'defaultLabourType', 'defaultLabourRate',
+        'hsnCode', 'openingGrossWt', 'openingNetWt', 'openingFineWt', 'openingDiaCt', 'openingPcs',
+        'currentGrossWt', 'currentNetWt', 'currentFineWt', 'currentDiaCt', 'currentPcs',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'name', 'metal', 'category', 'defaultStamp',
+        'defaultTunch', 'defaultWastage', 'defaultLabourType', 'defaultLabourRate',
+        'hsnCode', 'openingGrossWt', 'openingNetWt', 'openingFineWt', 'openingDiaCt', 'openingPcs',
+        'currentGrossWt', 'currentNetWt', 'currentFineWt', 'currentDiaCt', 'currentPcs',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && isStr(data.ownerId, 1, 128)
+      && isStr(data.name, 1, 120)
+      && data.metal in ['Gold', 'Silver', 'Diamond', 'Stone']
+      && isStr(data.category, 0, 60)
+      && isStr(data.defaultStamp, 0, 30)
+      && isNum(data.defaultTunch) && data.defaultTunch >= 0 && data.defaultTunch <= 100
+      && isNum(data.defaultWastage) && data.defaultWastage >= 0 && data.defaultWastage <= 100
+      && data.defaultLabourType in ['Net Wt', 'Gross Wt', 'Per Pc', 'Percent', 'Fix']
+      && isNum(data.defaultLabourRate) && data.defaultLabourRate >= 0
+      && isStr(data.hsnCode, 0, 16)
+      && isNum(data.openingGrossWt)
+      && isNum(data.openingNetWt)
+      && isNum(data.openingFineWt)
+      && isNum(data.openingDiaCt)
+      && isNum(data.openingPcs)
+      && isNum(data.currentGrossWt)
+      && isNum(data.currentNetWt)
+      && isNum(data.currentFineWt)
+      && isNum(data.currentDiaCt)
+      && isNum(data.currentPcs)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidMetalRate(data) {
+      return data.keys().hasAll([
+        'ownerId', 'date', 'gold24kPer10g', 'gold22kPer10g', 'gold18kPer10g',
+        'silver999PerKg', 'diamondPerCt', 'remarks', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'date', 'gold24kPer10g', 'gold22kPer10g', 'gold18kPer10g',
+        'silver999PerKg', 'diamondPerCt', 'remarks', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && isStr(data.ownerId, 1, 128)
+      && isStr(data.date, 8, 20)
+      && isNum(data.gold24kPer10g) && data.gold24kPer10g > 0
+      && isNum(data.gold22kPer10g) && data.gold22kPer10g >= 0
+      && isNum(data.gold18kPer10g) && data.gold18kPer10g >= 0
+      && isNum(data.silver999PerKg) && data.silver999PerKg >= 0
+      && isNum(data.diamondPerCt) && data.diamondPerCt >= 0
+      && isStr(data.remarks, 0, 200)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidVoucher(data) {
+      return data.keys().hasAll([
+        'ownerId', 'voucherNo', 'voucherMode', 'financialYear', 'date',
+        'partyId', 'partyName', 'partyGroup', 'billingName', 'billingPhone', 'billingAddress', 'billingGstin',
+        'gstType', 'gstRate', 'gstAmount', 'adjustments', 'adjustmentLabel',
+        'lines', 'settlements',
+        'issueCash', 'issueFineGold', 'issueFineSilver',
+        'receiptCash', 'receiptFineGold', 'receiptFineSilver',
+        'billCash', 'billFineGold', 'billFineSilver',
+        'prevCash', 'prevFineGold', 'prevFineSilver',
+        'billBalCash', 'billBalFineGold', 'billBalFineSilver',
+        'netBalCash', 'netBalFineGold', 'netBalFineSilver',
+        'issueNwtG', 'issueNwtS', 'issueDiaWt', 'issueStnWt', 'issueGwtG',
+        'receiptNwtG', 'receiptNwtS', 'receiptDiaWt', 'receiptStnWt', 'receiptGwtG',
+        'itemDelivered', 'narration', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'voucherNo', 'voucherMode', 'financialYear', 'date',
+        'partyId', 'partyName', 'partyGroup', 'billingName', 'billingPhone', 'billingAddress', 'billingGstin',
+        'gstType', 'gstRate', 'gstAmount', 'adjustments', 'adjustmentLabel',
+        'lines', 'settlements',
+        'issueCash', 'issueFineGold', 'issueFineSilver',
+        'receiptCash', 'receiptFineGold', 'receiptFineSilver',
+        'billCash', 'billFineGold', 'billFineSilver',
+        'prevCash', 'prevFineGold', 'prevFineSilver',
+        'billBalCash', 'billBalFineGold', 'billBalFineSilver',
+        'netBalCash', 'netBalFineGold', 'netBalFineSilver',
+        'issueNwtG', 'issueNwtS', 'issueDiaWt', 'issueStnWt', 'issueGwtG',
+        'receiptNwtG', 'receiptNwtS', 'receiptDiaWt', 'receiptStnWt', 'receiptGwtG',
+        'itemDelivered', 'narration', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == request.auth.uid
+      && isStr(data.ownerId, 1, 128)
+      && isStr(data.voucherNo, 1, 40)
+      && data.voucherMode in ['Sale', 'RetailGST', 'Purchase', 'Approval', 'Karigar', 'Accounting']
+      && isStr(data.financialYear, 4, 16)
+      && isStr(data.date, 8, 20)
+      && isValidId(data.partyId)
+      && isStr(data.partyName, 1, 120)
+      && isStr(data.partyGroup, 1, 40)
+      && isStr(data.billingName, 0, 120)
+      && isStr(data.billingPhone, 0, 30)
+      && isStr(data.billingAddress, 0, 250)
+      && isStr(data.billingGstin, 0, 20)
+      && data.gstType in ['None', 'CGST_SGST', 'IGST']
+      && isNum(data.gstRate) && data.gstRate >= 0 && data.gstRate <= 28
+      && isNum(data.gstAmount)
+      && isNum(data.adjustments)
+      && isStr(data.adjustmentLabel, 0, 40)
+      && isMapList(data.lines, 50)
+      && isMapList(data.settlements, 30)
+      && isNum(data.issueCash) && isNum(data.issueFineGold) && isNum(data.issueFineSilver)
+      && isNum(data.receiptCash) && isNum(data.receiptFineGold) && isNum(data.receiptFineSilver)
+      && isNum(data.billCash) && isNum(data.billFineGold) && isNum(data.billFineSilver)
+      && isNum(data.prevCash) && isNum(data.prevFineGold) && isNum(data.prevFineSilver)
+      && isNum(data.billBalCash) && isNum(data.billBalFineGold) && isNum(data.billBalFineSilver)
+      && isNum(data.netBalCash) && isNum(data.netBalFineGold) && isNum(data.netBalFineSilver)
+      && isNum(data.issueNwtG) && isNum(data.issueNwtS) && isNum(data.issueDiaWt) && isNum(data.issueStnWt) && isNum(data.issueGwtG)
+      && isNum(data.receiptNwtG) && isNum(data.receiptNwtS) && isNum(data.receiptDiaWt) && isNum(data.receiptStnWt) && isNum(data.receiptGwtG)
+      && data.itemDelivered is bool
+      && isStr(data.narration, 0, 300)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection 1: Companies ---
+    match /companies/{companyId} {
+      allow get: if isSignedIn() && isValidId(companyId) && companyId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(companyId)
+        && companyId == request.auth.uid
+        && isValidCompany(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(companyId)
+        && isValidCompany(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'address', 'phone', 'gstin', 'stateCode',
+          'activeYear', 'irPrefix', 'irNextNo', 'retailPrefix', 'retailNextNo',
+          'purPrefix', 'purNextNo', 'defaultGstPct', 'terms', 'stamps', 'areas', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // --- Collection 2: Parties (Account Ledger) ---
+    match /parties/{partyId} {
+      allow get: if isSignedIn() && isValidId(partyId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(partyId)
+        && isValidParty(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(partyId)
+        && isValidParty(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update party master details & opening balances
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'group', 'area', 'phone', 'gstin', 'address',
+            'openingCash', 'openingFineGold', 'openingFineSilver',
+            'currentCash', 'currentFineGold', 'currentFineSilver',
+            'lastTransactionDate', 'updatedAt'
+          ])
+          ||
+          // Action 2: Atomic voucher balance posting
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentCash', 'currentFineGold', 'currentFineSilver',
+            'lastTransactionDate', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(partyId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection 3: Items (Loose Bulk Weight Stock) ---
+    match /items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidItem(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update item master & opening loose stock
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'metal', 'category', 'defaultStamp',
+            'defaultTunch', 'defaultWastage', 'defaultLabourType', 'defaultLabourRate',
+            'hsnCode', 'openingGrossWt', 'openingNetWt', 'openingFineWt', 'openingDiaCt', 'openingPcs',
+            'currentGrossWt', 'currentNetWt', 'currentFineWt', 'currentDiaCt', 'currentPcs', 'updatedAt'
+          ])
+          ||
+          // Action 2: Atomic loose stock balance adjustment
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentGrossWt', 'currentNetWt', 'currentFineWt', 'currentDiaCt', 'currentPcs', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection 4: Metal Rates (Daily Metal Bhav) ---
+    match /metalRates/{rateId} {
+      allow get: if isSignedIn() && isValidId(rateId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(rateId)
+        && isValidMetalRate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(rateId)
+        && isValidMetalRate(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date', 'gold24kPer10g', 'gold22kPer10g', 'gold18kPer10g',
+          'silver999PerKg', 'diamondPerCt', 'remarks', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(rateId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection 5: Vouchers ---
+    match /vouchers/{voucherId} {
+      allow get: if isSignedIn() && isValidId(voucherId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(voucherId)
+        && isValidVoucher(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/parties/$(incoming().partyId))
+        && getAfter(/databases/$(database)/documents/parties/$(incoming().partyId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(voucherId)
+        && isValidVoucher(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/parties/$(incoming().partyId))
+        && getAfter(/databases/$(database)/documents/parties/$(incoming().partyId)).data.ownerId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'voucherNo', 'voucherMode', 'financialYear', 'date',
+          'partyId', 'partyName', 'partyGroup', 'billingName', 'billingPhone', 'billingAddress', 'billingGstin',
+          'gstType', 'gstRate', 'gstAmount', 'adjustments', 'adjustmentLabel',
+          'lines', 'settlements',
+          'issueCash', 'issueFineGold', 'issueFineSilver',
+          'receiptCash', 'receiptFineGold', 'receiptFineSilver',
+          'billCash', 'billFineGold', 'billFineSilver',
+          'prevCash', 'prevFineGold', 'prevFineSilver',
+          'billBalCash', 'billBalFineGold', 'billBalFineSilver',
+          'netBalCash', 'netBalFineGold', 'netBalFineSilver',
+          'issueNwtG', 'issueNwtS', 'issueDiaWt', 'issueStnWt', 'issueGwtG',
+          'receiptNwtG', 'receiptNwtS', 'receiptDiaWt', 'receiptStnWt', 'receiptGwtG',
+          'itemDelivered', 'narration', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(voucherId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

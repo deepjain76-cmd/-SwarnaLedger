@@ -1,0 +1,6 @@
+{
+  "name": "SwarnaLedger — Jewellery Billing & Udhar ERP",
+  "description": "Wholesale & retail Gold, Diamond, and Silver jewellery billing, loose bulk stock inventory, daily metal bhav updates, and triple-balance (Cash, Fine Gold, Fine Silver) customer udhar ledger.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
